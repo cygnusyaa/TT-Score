@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>프로 탁구 스코어보드 (Tablet Optimized)</title>
+    <style>
+        /* Modern Design System */
+        :root {
+            --bg-deep: #0a0b10;
+            --bg-card: rgba(255, 255, 255, 0.03);
+            --bg-glass: rgba(20, 22, 30, 0.7);
+            --text-primary: #f0f0f5;
+            --text-secondary: #a0a0b0;
+            --color-left: #00d2ff;
+            --color-right: #ff6b00;
+            --color-accent: #f0f0f5;
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --shadow-glass: 0 4px 20px 0 rgba(0, 0, 0, 0.3);
+            --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-deep);
+            color: var(--text-primary);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-deep);
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        /* 1. 상단 컨트롤 바 (높이 안정화) */
+        .config-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            height: 7vh;
+            min-height: 45px;
+            max-height: 55px;
+            background: var(--bg-glass);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-glass);
+            z-index: 10;
+            flex-shrink: 0; /* 절대 찌그러지지 않도록 고정 */
+        }
+
+        .config-group { display: flex; gap: 6px; }
+
+        .config-bar select, .config-bar button {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+            border: 1px solid var(--border-glass);
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: min(2.2vw, 13px);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .config-bar button.reset-btn {
+            background: rgba(255, 50, 50, 0.15);
+            border-color: rgba(255, 50, 50, 0.3);
+            color: #ffcccc;
+        }
+
+        .current-set-info {
+            color: var(--text-secondary);
+            font-size: min(2.8vw, 15px);
+            font-weight: 600;
+        }
+
+        /* 2. 메인 경기장 (하단 테이블 공간을 침범하지 않도록 유연성 확보) */
+        .match-court {
+            flex: 1;
+            display: flex;
+            position: relative;
+            background-color: transparent;
+            margin: 1.5vh 15px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border-glass);
+            box-shadow: var(--shadow-glass);
+            min-height: 0; /* 중요: Flex 자식이 부모 크기를 넘쳐서 탈출하는 것 방지 */
+        }
+
+        .net-line {
+            position: absolute;
+            left: 50%;
+            top: 5%;
+            bottom: 5%;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateX(-50%);
+            z-index: 5;
+        }
+
+        .side {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .service-indicator {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: transparent;
+            transition: all 0.3s ease;
+        }
+        .side.has-service .service-indicator { box-shadow: 0 0 12px 2px currentColor; }
+        #left-side .service-indicator { color: var(--color-left); }
+        #right-side .service-indicator { color: var(--color-right); }
+        #left-side.has-service .service-indicator { background-color: var(--color-left); }
+        #right-side.has-service .service-indicator { background-color: var(--color-right); }
+
+        .player-info-block {
+            position: absolute;
+            top: 2.5vh;
+            display: flex;
+            align-items: center;
+            gap: 1.5vw;
+            padding: 0.6vh 1.5vw;
+            background: var(--bg-card);
+            backdrop-filter: blur(5px);
+            border-radius: 8px;
+            border: 1px solid var(--border-glass);
+            z-index: 8;
+            max-width: 45%;
+        }
+
+        #left-side .player-info-block { left: 2.5vw; }
+        #right-side .player-info-block { right: 2.5vw; flex-direction: row-reverse; }
+
+        .player-photo-container {
+            width: min(6vh, 42px);
+            height: min(6vh, 42px);
+            border-radius: 50%;
+            overflow: hidden;
+            border: 1px solid var(--border-glass);
+            background-color: rgba(255, 255, 255, 0.05);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .player-photo { width: 100%; height: 100%; object-fit: cover; }
+        .default-avatar { font-size: min(3vh, 20px); color: var(--text-secondary); }
+        .player-name { font-size: min(2.5vw, 14px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .set-score-display {
+            position: absolute;
+            bottom: 2.5vh;
+            padding: 0.5vh 1.5vw;
+            background: var(--bg-card);
+            border-radius: 15px;
+            border: 1px solid var(--border-glass);
+            font-size: min(2.5vw, 14px);
+            font-weight: 700;
+            z-index: 8;
+        }
+        #left-side .set-score-display { left: 2.5vw; color: var(--color-left); }
+        #right-side .set-score-display { right: 2.5vw; color: var(--color-right); }
+
+        /* [수정] 갤탭S7 등 큰 화면에서 튕기지 않도록 글자 크기 비율 최적화 수축 */
+        .game-score-center {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: min(32vw, 36vh); 
+            font-weight: 800;
+            line-height: 1;
+        }
+        #left-side .game-score-center { color: var(--color-left); }
+        #right-side .game-score-center { color: var(--color-right); }
+
+        /* 3. 하단 세트별 점수 테이블 (고정 높이 및 밀림 전면 차단) */
+        .history-table-horizontal {
+            height: 12vh;
+            min-height: 75px; /* 갤럭시 탭 가로모드 시 시각성을 보장하는 고정 최소 높이 */
+            max-height: 95px;
+            margin: 0 15px 15px 15px;
+            background: var(--bg-card);
+            border-radius: 10px;
+            border: 1px solid var(--border-glass);
+            display: flex;
+            overflow: hidden;
+            flex-shrink: 0; /* 중요: 화면이 좁아져도 하단 테이블이 짜부되거나 사라지지 않음 */
+        }
+
+        .table-names-column {
+            width: min(22vw, 110px);
+            background: rgba(255, 255, 255, 0.02);
+            border-right: 1px solid var(--border-glass);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .name-cell {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            padding-left: 12px;
+            font-size: min(2.2vw, 12px);
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .name-cell.title-row {
+            background: rgba(255, 255, 255, 0.01);
+            font-size: min(1.8vw, 10px);
+            text-transform: uppercase;
+        }
+        .name-cell.p-left { color: var(--color-left); }
+        .name-cell.p-right { color: var(--color-right); }
+
+        .table-sets-scroll { flex: 1; display: flex; overflow-x: auto; }
+
+        .set-data-column {
+            width: min(12vw, 65px);
+            flex-shrink: 0;
+            border-right: 1px solid rgba(255, 255, 255, 0.04);
+            display: flex;
+            flex-direction: column;
+        }
+        .set-data-column:last-child { border-right: none; }
+        .set-data-column.current-set-col { background: rgba(255, 255, 255, 0.02); }
+
+        .score-cell {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: min(2.5vw, 13px);
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        .score-cell.set-header {
+            font-size: min(2vw, 10px);
+            font-weight: 700;
+            color: var(--text-secondary);
+            background: rgba(255, 255, 255, 0.01);
+        }
+        .score-cell.winner-highlight {
+            font-weight: 800;
+            background: rgba(255, 255, 255, 0.02);
+            text-shadow: 0 0 8px currentColor;
+        }
+
+        /* 알림 창 */
+        .announcement {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10, 11, 16, 0.92);
+            backdrop-filter: blur(15px);
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-size: min(3.5vw, 22px);
+            font-weight: 800;
+            color: var(--color-accent);
+            z-index: 100;
+            display: none;
+            text-align: center;
+            box-shadow: var(--shadow-glass);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 80%;
+        }
+
+        .photo-input { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- 1. 상단 컨트롤 바 -->
+    <div class="config-bar">
+        <div class="config-group">
+            <select id="match-type" onchange="initGame()">
+                <option value="singles" selected>단식 (Singles)</option>
+                <option value="doubles">복식 (Doubles)</option>
+            </select>
+            <select id="max-sets" onchange="initGame()">
+                <option value="3">5판 3승제</option>
+                <option value="4">7판 4승제</option>
+            </select>
+            <select id="court-swap-option">
+                <option value="true" selected>코트 교대 (Auto)</option>
+                <option value="false">코트 고정 (Fix)</option>
+            </select>
+        </div>
+        <div class="current-set-info" id="current-set-text">제 1 세트</div>
+        <div class="config-group">
+            <button onclick="undo()">Undo</button>
+            <button class="reset-btn" onclick="initGame()">Reset</button>
+        </div>
+    </div>
+
+    <!-- 2. 경기장 레이아웃 -->
+    <div class="match-court" id="court">
+        <div class="net-line"></div>
+
+        <!-- 왼쪽 진영 -->
+        <div id="left-side" class="side" onclick="handleScoreClick('left')">
+            <div class="service-indicator"></div>
+            
+            <div class="player-info-block">
+                <div class="player-photo-container" id="left-photo-container">
+                    <img id="left-photo-img" class="player-photo" src="" style="display:none;">
+                    <div id="left-photo-icon" class="default-avatar">👤</div>
+                </div>
+                <div class="player-name" id="left-name-display">Player A</div>
+            </div>
+
+            <div class="game-score-center" id="left-score">0</div>
+            <div class="set-score-display"><span id="left-sets">0</span> Sets</div>
+        </div>
+
+        <!-- 오른쪽 진영 -->
+        <div id="right-side" class="side" onclick="handleScoreClick('right')">
+            <div class="service-indicator"></div>
+
+            <div class="player-info-block">
+                <div class="player-photo-container" id="right-photo-container">
+                    <img id="right-photo-img" class="player-photo" src="" style="display:none;">
+                    <div id="right-photo-icon" class="default-avatar">👤</div>
+                </div>
+                <div class="player-name" id="right-name-display">Player B</div>
+            </div>
+
+            <div class="game-score-center" id="right-score">0</div>
+            <div class="set-score-display"><span id="right-sets">0</span> Sets</div>
+        </div>
+    </div>
+
+    <!-- 3. 하단 세트별 점수 테이블 -->
+    <div class="history-table-horizontal">
+        <div class="table-names-column">
+            <div class="name-cell title-row">Match Summary</div>
+            <div class="name-cell p-left" id="table-label-left">TEAM A</div>
+            <div class="name-cell p-right" id="table-label-right">TEAM B</div>
+        </div>
+        <div class="table-sets-scroll" id="sets-horizontal-container"></div>
+    </div>
+</div>
+
+<input type="file" id="p1-photo-input" class="photo-input" accept="image/*" onchange="loadPhoto(this, 'p1')">
+<input type="file" id="p2-photo-input" class="photo-input" accept="image/*" onchange="loadPhoto(this, 'p2')">
+
+<div id="announcement" class="announcement"></div>
+
+<script>
+    let players = {
+        p1: { name: "Player A", imgData: null },
+        p2: { name: "Player B", imgData: null }
+    };
+
+    let state = {
+        matchType: 'singles',
+        maxSets: 3,
+        currentSet: 1,
+        p1Sets: 0, p2Sets: 0,
+        p1Score: 0, p2Score: 0,
+        leftPlayerKey: 'p1', 
+        rightPlayerKey: 'p2',
+        setFirstServerKey: 'p1',
+        currentServerKey: 'p1',
+        isCourtSwappedInFinal: false,
+        setHistory: [], 
+        history: []
+    };
+
+    const els = {
+        leftSide: document.getElementById('left-side'),
+        rightSide: document.getElementById('right-side'),
+        leftScore: document.getElementById('left-score'),
+        rightScore: document.getElementById('right-score'),
+        leftSets: document.getElementById('left-sets'),
+        rightSets: document.getElementById('right-sets'),
+        leftName: document.getElementById('left-name-display'),
+        rightName: document.getElementById('right-name-display'),
+        leftImg: document.getElementById('left-photo-img'),
+        rightImg: document.getElementById('right-photo-img'),
+        leftIcon: document.getElementById('left-photo-icon'),
+        rightIcon: document.getElementById('right-photo-icon'),
+        leftPhotoContainer: document.getElementById('left-photo-container'),
+        rightPhotoContainer: document.getElementById('right-photo-container'),
+        tableLabelLeft: document.getElementById('table-label-left'),
+        tableLabelRight: document.getElementById('table-label-right'),
+        currentSetText: document.getElementById('current-set-text'),
+        setsHorizontalContainer: document.getElementById('sets-horizontal-container'),
+        ann: document.getElementById('announcement'),
+        courtSwapOption: document.getElementById('court-swap-option'),
+        matchTypeSelect: document.getElementById('match-type')
+    };
+
+    els.leftPhotoContainer.onclick = (e) => { e.stopPropagation(); triggerPhotoInput(state.leftPlayerKey); };
+    els.rightPhotoContainer.onclick = (e) => { e.stopPropagation(); triggerPhotoInput(state.rightPlayerKey); };
+
+    function saveState() {
+        if (state.history.length > 20) state.history.shift();
+        state.history.push(JSON.stringify({
+            p1Sets: state.p1Sets, p2Sets: state.p2Sets,
+            p1Score: state.p1Score, p2Score: state.p2Score,
+            currentSet: state.currentSet,
+            leftPlayerKey: state.leftPlayerKey, rightPlayerKey: state.rightPlayerKey,
+            setFirstServerKey: state.setFirstServerKey, currentServerKey: state.currentServerKey,
+            isCourtSwappedInFinal: state.isCourtSwappedInFinal,
+            setHistory: JSON.parse(JSON.stringify(state.setHistory))
+        }));
+    }
+
+    function initGame() {
+        state.matchType = els.matchTypeSelect.value;
+        state.maxSets = parseInt(document.getElementById('max-sets').value);
+        state.currentSet = 1;
+        state.p1Sets = 0; state.p2Sets = 0;
+        state.p1Score = 0; state.p2Score = 0;
+        state.leftPlayerKey = 'p1';
+        state.rightPlayerKey = 'p2';
+        state.setFirstServerKey = 'p1';
+        state.currentServerKey = 'p1';
+        state.isCourtSwappedInFinal = false;
+        state.setHistory = [];
+        state.history = [];
+
+        if(state.matchType === 'singles') {
+            players.p1.name = players.p1.name.includes("Team") || players.p1.name === "Player A & C" ? "Player A" : players.p1.name;
+            players.p2.name = players.p2.name.includes("Team") || players.p2.name === "Player B & D" ? "Player B" : players.p2.name;
+            showAlert(`단식 경기 시작!\n${state.maxSets*2-1}판 ${state.maxSets}승제`);
+        } else {
+            players.p1.name = "Player A & C";
+            players.p2.name = "Player B & D";
+            showAlert(`복식 경기 시작!\n${state.maxSets*2-1}판 ${state.maxSets}승제`);
+        }
+        render();
+    }
+
+    function showAlert(msg) {
+        els.ann.innerText = msg;
+        els.ann.style.display = 'block';
+        setTimeout(() => { els.ann.style.display = 'none'; }, 1500);
+    }
+
+    function handleScoreClick(screenSide) {
+        saveState();
+        if (screenSide === 'left') {
+            if (state.leftPlayerKey === 'p1') state.p1Score++; else state.p2Score++;
+        } else {
+            if (state.rightPlayerKey === 'p1') state.p1Score++; else state.p2Score++;
+        }
+        updateServiceRotation();
+        checkFinalSetCourtChange();
+        checkSetWinner();
+        render();
+    }
+
+    function undo() {
+        if (state.history.length === 0) return;
+        const prevState = JSON.parse(state.history.pop());
+        Object.assign(state, prevState);
+        render();
+    }
+
+    function updateServiceRotation() {
+        const totalPoints = state.p1Score + state.p2Score;
+        const isDeuce = state.p1Score >= 10 && state.p2Score >= 10;
+        let shouldSwitch = isDeuce ? true : (totalPoints % 2 === 0);
+        if (shouldSwitch && totalPoints > 0) {
+            state.currentServerKey = state.currentServerKey === 'p1' ? 'p2' : 'p1';
+        }
+    }
+
+    function checkFinalSetCourtChange() {
+        const isSwapEnabled = els.courtSwapOption.value === "true";
+        if (!isSwapEnabled) return;
+        const isFinalSet = (state.p1Sets === state.maxSets - 1) && (state.p2Sets === state.maxSets - 1);
+        if (!isFinalSet || state.isCourtSwappedInFinal) return;
+
+        if (state.p1Score === 5 || state.p2Score === 5) {
+            state.isCourtSwappedInFinal = true;
+            showAlert("최종 세트 5점 도달!\n코트를 교대합니다.");
+            swapCourts();
+        }
+    }
+
+    function checkSetWinner() {
+        const p1 = state.p1Score;
+        const p2 = state.p2Score;
+        if ((p1 >= 11 || p2 >= 11) && Math.abs(p1 - p2) >= 2) {
+            let setWinnerKey = p1 > p2 ? 'p1' : 'p2';
+            state.setHistory.push({ set: state.currentSet, p1: p1, p2: p2, winner: setWinnerKey });
+            if (setWinnerKey === 'p1') state.p1Sets++; else state.p2Sets++;
+
+            if (state.p1Sets === state.maxSets || state.p2Sets === state.maxSets) {
+                showAlert(`경기 종료!\n최종 승리: ${players[setWinnerKey].name}`);
+                render();
+                setTimeout(initGame, 4000);
+                return;
+            }
+
+            const isSwapEnabled = els.courtSwapOption.value === "true";
+            if (isSwapEnabled) {
+                showAlert(`제 ${state.currentSet}세트 종료!\n코트를 교대합니다.`);
+                swapCourts();
+            } else {
+                showAlert(`제 ${state.currentSet}세트 종료!\n진영을 유지합니다.`);
+            }
+            state.currentSet++;
+            state.p1Score = 0; state.p2Score = 0;
+            state.isCourtSwappedInFinal = false;
+            state.setFirstServerKey = state.setFirstServerKey === 'p1' ? 'p2' : 'p1';
+            state.currentServerKey = state.setFirstServerKey;
+        }
+    }
+
+    function swapCourts() {
+        let temp = state.leftPlayerKey;
+        state.leftPlayerKey = state.rightPlayerKey;
+        state.rightPlayerKey = temp;
+    }
+
+    function triggerPhotoInput(playerKey) { document.getElementById(`${playerKey}-photo-input`).click(); }
+
+    function loadPhoto(input, playerKey) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                players[playerKey].imgData = e.target.result;
+                render();
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function renderHistoryTable() {
+        els.setsHorizontalContainer.innerHTML = ''; 
+        els.tableLabelLeft.innerText = players.p1.name;
+        els.tableLabelRight.innerText = players.p2.name;
+
+        state.setHistory.forEach(result => {
+            const setCol = document.createElement('div');
+            setCol.className = 'set-data-column';
+            const p1Highlight = result.winner === 'p1' ? 'winner-highlight' : '';
+            const p2Highlight = result.winner === 'p2' ? 'winner-highlight' : '';
+            setCol.innerHTML = `
+                <div class="score-cell set-header">Set ${result.set}</div>
+                <div class="score-cell ${p1Highlight}" style="color: var(--color-left);">${result.p1}</div>
+                <div class="score-cell ${p2Highlight}" style="color: var(--color-right);">${result.p2}</div>
+            `;
+            els.setsHorizontalContainer.appendChild(setCol);
+        });
+
+        if (state.p1Sets < state.maxSets && state.p2Sets < state.maxSets) {
+            const currentCol = document.createElement('div');
+            currentCol.className = 'set-data-column current-set-col';
+            currentCol.innerHTML = `
+                <div class="score-cell set-header" style="color: var(--accent);">Set ${state.currentSet}*</div>
+                <div class="score-cell" style="color: var(--color-left); opacity: 0.9;">${state.p1Score}</div>
+                <div class="score-cell" style="color: var(--color-right); opacity: 0.9;">${state.p2Score}</div>
+            `;
+            els.setsHorizontalContainer.appendChild(currentCol);
+        }
+        els.setsHorizontalContainer.scrollLeft = els.setsHorizontalContainer.scrollWidth;
+    }
+
+    function render() {
+        const leftPlayer = players[state.leftPlayerKey];
+        const rightPlayer = players[state.rightPlayerKey];
+        els.leftName.innerText = leftPlayer.name;
+        els.rightName.innerText = rightPlayer.name;
+
+        if (leftPlayer.imgData) { els.leftImg.src = leftPlayer.imgData; els.leftImg.style.display = 'block'; els.leftIcon.style.display = 'none'; }
+        else { els.leftImg.style.display = 'none'; els.leftIcon.style.display = 'block'; }
+        if (rightPlayer.imgData) { els.rightImg.src = rightPlayer.imgData; els.rightImg.style.display = 'block'; els.rightIcon.style.display = 'none'; }
+        else { els.rightImg.style.display = 'none'; els.rightIcon.style.display = 'block'; }
+
+        if (state.leftPlayerKey === 'p1') {
+            els.leftScore.innerText = state.p1Score; els.leftSets.innerText = state.p1Sets;
+            els.rightScore.innerText = state.p2Score; els.rightSets.innerText = state.p2Sets;
+        } else {
+            els.leftScore.innerText = state.p2Score; els.leftSets.innerText = state.p2Sets;
+            els.rightScore.innerText = state.p1Score; els.rightSets.innerText = state.p1Sets;
+        }
+
+        els.currentSetText.innerText = `제 ${state.currentSet} 세트`;
+        if (state.currentServerKey === state.leftPlayerKey) { els.leftSide.classList.add('has-service'); els.rightSide.classList.remove('has-service'); }
+        else { els.leftSide.classList.remove('has-service'); els.rightSide.classList.add('has-service'); }
+
+        renderHistoryTable();
+    }
+
+    let touchStartX = 0;
+    window.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; }, {passive: true});
+    window.addEventListener('touchend', e => {
+        let touchEndX = e.changedTouches[0].screenX;
+        if (touchStartX - touchEndX > 100) { undo(); }
+    }, {passive: true});
+
+    initGame();
+</script>
+</body>
+</html>
